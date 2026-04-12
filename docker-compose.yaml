@@ -43,7 +43,7 @@ services:
     restart: always
 
   mysql:
-    image: mysql:8.3
+    image: mysql:8.4
     container_name: urlshortener-mysql
     # restart: unless-stopped # Uncomment in prod
     environment:
