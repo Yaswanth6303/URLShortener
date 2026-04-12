@@ -1,26 +1,33 @@
-name: urlshortener-mysql-sanket-singh
+name: urlshortener-learnings-ss
 
 services:
-
-  mysql:
-    image: mysql:8.3
-    container_name: urlshortener-mysql
-    restart: always
-    environment:
-      MYSQL_DATABASE: urlshortener
-      MYSQL_ROOT_PASSWORD: ${DB_PASSWORD}
-    healthcheck:
-      test: ["CMD-SHELL", "mysqladmin ping -h localhost -u root -p${DB_PASSWORD}"]
-      interval: 10s
-      timeout: 20s
-      retries: 10
+  app-dev:
+    profiles: ["dev"]
+    build:
+      context: .
+      target: dev
+    container_name: urlshortener-app-dev
+    depends_on:
+      mysql:
+        condition: service_healthy
     ports:
-      - "3306:3306"
+      - "8081:8081"
+      - "5005:5005"
+    environment:
+      SPRING_PROFILES_ACTIVE: dev
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/urlshortener
+      SPRING_DATASOURCE_USERNAME: root
+      SPRING_DATASOURCE_PASSWORD: ${DB_PASSWORD:-Mac@local12345}
+    command: ["-Dspring-boot.run.jvmArguments=-agentlib:jdwp=transport=dt_socket,server=y,suspend=n,address=*:5005"]
     volumes:
-      - mysql_data:/var/lib/mysql
+      - ./src:/app/src
+      - gradle-cache:/root/.gradle
 
-  app:
-    build: .
+  app-prod:
+    profiles: ["prod"]
+    build:
+      context: .
+      target: prod
     container_name: urlshortener-app
     depends_on:
       mysql:
@@ -30,10 +37,32 @@ services:
     environment:
       DB_URL: jdbc:mysql://mysql:3306/urlshortener
       DB_USERNAME: root
-      DB_PASSWORD: ${DB_PASSWORD}
+      DB_PASSWORD: ${DB_PASSWORD:-Mac@local12345}
       SPRING_PROFILES_ACTIVE: prod
       APP_CORS_ORIGINS: ${APP_CORS_ORIGINS:-http://localhost:5173}
     restart: always
 
+  mysql:
+    image: mysql:8.3
+    container_name: urlshortener-mysql
+    # restart: unless-stopped # Uncomment in prod
+    environment:
+      MYSQL_DATABASE: urlshortener
+      MYSQL_ROOT_PASSWORD: ${DB_PASSWORD:-Mac@local12345}
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "mysqladmin ping -h localhost -u root -p${DB_PASSWORD:-Mac@local12345}",
+        ]
+      interval: 10s
+      timeout: 20s
+      retries: 10
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+
 volumes:
   mysql_data:
+  gradle-cache:
